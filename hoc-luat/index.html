@@ -140,6 +140,23 @@ dialog .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr)
 dialog small{color:var(--mute);font-weight:400}
 .acts{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 .empty{color:var(--mute);padding:20px}
+.exbar{position:sticky;top:60px;z-index:5;display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin-bottom:12px}
+.exbar .clock{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--acc)}
+.exbar .clock.low{color:var(--bad)}
+.exbar .grow{margin-right:auto;color:var(--mute);font-size:14px}
+.q .opts button.sel{border-color:var(--acc);background:var(--acc-soft)}
+.q .tag{font-size:12px;color:var(--mute);font-weight:600;margin-bottom:4px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips label{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:14px;font-weight:600;cursor:pointer}
+.chips input{accent-color:var(--acc)}
+.setup{display:grid;gap:14px;border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+.setup .row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.setup select{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:7px 10px;font-weight:600}
+.bars{display:grid;gap:6px;margin:8px 0 16px}
+.bars div{display:grid;grid-template-columns:minmax(0,18em) minmax(0,1fr) auto;gap:10px;align-items:center;font-size:14px}
+.bars i{display:block;height:10px;border-radius:5px;background:var(--acc)}
+.bars span.tr{background:var(--panel);border-radius:5px;display:block}
+.hist{font-size:14px;color:var(--mute)}
 @media(max-width:900px){
  .study,.study[data-mode=slide]{grid-template-columns:minmax(0,1fr)}
  .study[data-mode=slide] .left .toc{display:none}
@@ -209,6 +226,7 @@ dialog small{color:var(--mute);font-weight:400}
 </dialog>
 
 <script src="data/tai-chinh-cong.js"></script>
+<script src="data/tai-chinh-cong-onthi.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -241,12 +259,13 @@ function slideTime(s,b,i){const o=offsets()[s.id+'/'+b.id+'/'+i];return o!=null?
 let player=null,poll=null,state={};
 window.addEventListener('hashchange',route);
 function route(){
-  clearInterval(poll);poll=null;
+  clearInterval(poll);poll=null;clearInterval(exTimer);
   const p=location.hash.replace(/^#\/?/,'').split('/').filter(Boolean);
   if(!p.length) return home();
   const {s,b}=find(p[0],p[1]);
   if(!s) return home();
   document.documentElement.style.setProperty('--subj',s.color||'#0f6b4f');
+  if(p[1]==='onthi') return exam(s);
   if(!b) return home(s.id);
   if(p[2]==='quiz') return quiz(s,b);
   study(s,b);
@@ -258,7 +277,8 @@ function crumb(s,b,quizMode){
   $('#crumb').innerHTML=s?`
     <select id="cSubj" aria-label="Chọn môn">${all.map(x=>`<option value="${esc(x.id)}"${x.id===s.id?' selected':''}>${esc(x.name)}</option>`).join('')}</select>
     ${b?`<select id="cSess" aria-label="Chọn buổi">${s.sessions.map(x=>`<option value="${esc(x.id)}"${x.id===b.id?' selected':''}>${esc(x.name)}${x.date?' · '+esc(x.date):''}</option>`).join('')}</select>
-    <a class="btn${quizMode?'':' pri'}" href="#/${esc(s.id)}/${esc(b.id)}${quizMode?'':'/quiz'}">${quizMode?'Quay lại bài giảng':'Trắc nghiệm'}</a>`:''}`:'';
+    <a class="btn${quizMode?'':' pri'}" href="#/${esc(s.id)}/${esc(b.id)}${quizMode?'':'/quiz'}">${quizMode?'Quay lại bài giảng':'Trắc nghiệm'}</a>`:''}
+    <a class="btn" href="#/${esc(s.id)}/onthi">Ôn thi</a>`:'';
   const cs=$('#cSubj'),cb=$('#cSess');
   if(cs) cs.onchange=()=>{const t=all.find(x=>x.id===cs.value);location.hash=t&&t.sessions[0]?`#/${t.id}/${t.sessions[0].id}`:`#/${cs.value}`};
   if(cb) cb.onchange=()=>location.hash=`#/${s.id}/${cb.value}${quizMode?'/quiz':''}`;
@@ -276,7 +296,7 @@ function home(onlyId){
     <p>Chọn một buổi để xem video bài giảng bên trái và slide tóm tắt bên phải. Slide tự chuyển theo video; bấm mục lục để tua đến đúng đoạn. Mỗi buổi có 12 câu trắc nghiệm kèm điều luật.</p></div>
     <div class="cards">${all.map(s=>`<div><b>${s.sessions.length} buổi</b><span>${esc(s.name)}</span></div>`).join('')}</div></div>
     ${all.map(s=>`<section class="subj" style="--subj:${esc(s.color||'#0f6b4f')}">
-      <header><h2>${esc(s.name)}</h2><span>${esc(s.teacher||'')}${s.exam?' · '+esc(s.exam):''}${s.custom?'Môn tự thêm':''}</span></header>
+      <header><h2>${esc(s.name)} <a class="btn" style="margin-left:8px;vertical-align:4px" href="#/${esc(s.id)}/onthi">Ôn thi · thi thử</a></h2><span>${esc(s.teacher||'')}${s.exam?' · '+esc(s.exam):''}${s.custom?'Môn tự thêm':''}</span></header>
       <div class="sess">${s.sessions.map(b=>{const k=s.id+'/'+b.id;return`<a href="#/${esc(s.id)}/${esc(b.id)}">
         <div class="thumb" style="background-image:url('https://i.ytimg.com/vi/${esc(b.yt)}/mqdefault.jpg')"></div>
         <span class="n">${esc(b.name)}${b.date?' · '+esc(b.date):''}${b.estimated?'<span class="est">mốc ước lượng</span>':''}</span>
@@ -418,6 +438,102 @@ $('#addForm').addEventListener('submit',e=>{
 });
 $('#expBtn').onclick=()=>{const blob=new Blob([JSON.stringify({custom:store.get('custom',[]),offsets:offsets()},null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hoc-luat-sao-luu.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
 $('#impFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(Array.isArray(d.custom))store.set('custom',d.custom);if(d.offsets)store.set('offsets',d.offsets);dlg.close();route()}catch(err){$('#fErr').textContent='Tệp không đúng định dạng sao lưu.'}};
+
+/* ---------- exam / ôn thi ---------- */
+let exTimer=null;
+function pool(s){
+  const out=[];
+  for(const b of s.sessions)(b.quiz||[]).forEach((q,i)=>out.push({...q,id:b.id+'-'+i,topic:b.name+': '+(b.title||'').split('·')[0].trim()}));
+  for(const q of ((window.LAW_BANK||{})[s.id]||[]))out.push({...q,topic:'Ôn thi: '+q.topic});
+  return out;
+}
+function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function exam(s){
+  crumb(s,null,true);destroyPlayer();clearInterval(exTimer);
+  const all=pool(s),topics=[...new Set(all.map(q=>q.topic))];
+  const wrongKey='wrong.'+s.id,histKey='hist.'+s.id;
+  const L='ABCD';
+  function setup(){
+    clearInterval(exTimer);
+    const wrong=store.get(wrongKey,[]).filter(id=>all.some(q=>q.id===id)),hist=store.get(histKey,[]);
+    $('#view').innerHTML=`<div class="quiz"><h1>Ôn thi ${esc(s.name)}</h1>
+    <p class="mnemo">Ngân hàng ${all.length} câu: câu hỏi của từng buổi và ${((window.LAW_BANK||{})[s.id]||[]).length} câu ôn thi bám trọng tâm Cô nhấn. Mỗi câu có giải thích và căn cứ điều luật.</p>
+    <div class="setup">
+      <div><b>Chủ đề</b> <button class="btn" type="button" id="tAll" style="margin-left:8px">Chọn hết</button> <button class="btn" type="button" id="tNone">Bỏ hết</button></div>
+      <div class="chips">${topics.map((t,i)=>`<label><input type="checkbox" data-t="${i}" checked> ${esc(t)} <span class="mnemo">(${all.filter(q=>q.topic===t).length})</span></label>`).join('')}</div>
+      <div class="row"><label>Số câu <select id="xN"><option>20</option><option selected>30</option><option>40</option><option value="0">Tất cả</option></select></label>
+      <label>Thời gian <select id="xT"><option value="20">20 phút</option><option value="30" selected>30 phút</option><option value="45">45 phút</option><option value="0">Không giới hạn</option></select></label></div>
+      <div class="row"><button class="btn pri" id="xGo" type="button">Bắt đầu thi thử</button>
+      <button class="btn" id="xWrong" type="button"${wrong.length?'':' disabled'}>Ôn lại ${wrong.length} câu đã sai</button></div>
+      <p class="mnemo" id="xErr"></p>
+    </div>
+    ${hist.length?`<p class="hist"><b>Các lần thi gần đây:</b> ${hist.slice(-6).reverse().map(h=>`${esc(h.d)}: ${h.r}/${h.n} (${(h.r/h.n*10).toFixed(1)} điểm)`).join(' · ')}</p>`:''}
+    </div>`;
+    const boxes=()=>[...document.querySelectorAll('.chips input')];
+    $('#tAll').onclick=()=>boxes().forEach(b=>b.checked=true);
+    $('#tNone').onclick=()=>boxes().forEach(b=>b.checked=false);
+    $('#xGo').onclick=()=>{
+      const sel=new Set(boxes().filter(b=>b.checked).map(b=>topics[+b.dataset.t]));
+      let qs=shuffle(all.filter(q=>sel.has(q.topic)));
+      if(!qs.length){$('#xErr').textContent='Chọn ít nhất một chủ đề.';return}
+      const n=+$('#xN').value;if(n)qs=qs.slice(0,n);
+      run(qs,+$('#xT').value);
+    };
+    $('#xWrong').onclick=()=>practice(shuffle(all.filter(q=>wrong.includes(q.id))));
+  }
+  function updateWrong(results){
+    const w=new Set(store.get(wrongKey,[]));
+    for(const [q,ok] of results){if(ok)w.delete(q.id);else w.add(q.id)}
+    store.set(wrongKey,[...w]);
+  }
+  function run(qs,mins){
+    const ans={};let left=mins*60;scrollTo(0,0);
+    $('#view').innerHTML=`<div class="quiz"><h1>Thi thử ${qs.length} câu</h1>
+      <div class="exbar"><span class="clock" id="clk">${mins?fmt(left):'∞'}</span><span class="grow" id="done">Đã làm 0/${qs.length}</span>
+      <button class="btn" id="xQuit" type="button">Hủy</button><button class="btn pri" id="xSub" type="button">Nộp bài</button></div>
+      ${qs.map((q,i)=>`<div class="q"><div class="tag">${esc(q.topic)}</div><p>Câu ${i+1}. ${esc(q.q)}</p><div class="opts">${q.o.map((o,j)=>`<button data-q="${i}" data-o="${j}"><b>${L[j]}</b><span>${esc(o)}</span></button>`).join('')}</div></div>`).join('')}
+      <div class="acts"><button class="btn pri" id="xSub2" type="button">Nộp bài</button></div></div>`;
+    document.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{const i=+b.dataset.q;ans[i]=+b.dataset.o;
+      document.querySelectorAll(`.opts button[data-q="${i}"]`).forEach(x=>x.classList.toggle('sel',x===b));
+      $('#done').textContent=`Đã làm ${Object.keys(ans).length}/${qs.length}`});
+    const submit=()=>{clearInterval(exTimer);result(qs,ans)};
+    const ask=()=>{const miss=qs.length-Object.keys(ans).length;if(miss&&!$('#xSub').dataset.sure){$('#xSub').dataset.sure=1;$('#xSub').textContent=`Còn ${miss} câu trống. Bấm lần nữa để nộp`;$('#xSub2').textContent=$('#xSub').textContent;return}submit()};
+    $('#xSub').onclick=ask;$('#xSub2').onclick=ask;
+    $('#xQuit').onclick=setup;
+    if(mins)exTimer=setInterval(()=>{left--;const c=$('#clk');if(!c){clearInterval(exTimer);return}c.textContent=fmt(left);c.classList.toggle('low',left<=120);if(left<=0)submit()},1000);
+  }
+  function result(qs,ans){
+    const res=qs.map((q,i)=>[q,ans[i]===q.a]);updateWrong(res);
+    const r=res.filter(x=>x[1]).length;
+    const hist=store.get(histKey,[]);const d=new Date();hist.push({d:d.toLocaleDateString('vi-VN')+' '+d.toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'}),r,n:qs.length});store.set(histKey,hist.slice(-30));
+    const by={};res.forEach(([q,ok])=>{const t=by[q.topic]||(by[q.topic]={n:0,r:0});t.n++;if(ok)t.r++});
+    let onlyWrong=true;scrollTo(0,0);
+    const draw=()=>{
+      $('#view').innerHTML=`<div class="quiz"><h1>Kết quả thi thử</h1>
+      <div class="score"><span class="big">${r}/${qs.length}</span><span class="mnemo">câu đúng · ${(r/qs.length*10).toFixed(1)} điểm thang 10</span>
+      <button class="btn pri" id="xAgain" type="button">Thi lại</button><button class="btn" id="xTog" type="button">${onlyWrong?'Xem tất cả câu':'Chỉ xem câu sai'}</button></div>
+      <div class="bars">${Object.entries(by).sort((a,b)=>a[1].r/a[1].n-b[1].r/b[1].n).map(([t,v])=>`<div><span>${esc(t)}</span><span class="tr"><i style="width:${Math.round(v.r/v.n*100)}%"></i></span><span>${v.r}/${v.n}</span></div>`).join('')}</div>
+      ${res.map(([q,ok],i)=>onlyWrong&&ok?'':`<div class="q"><div class="tag">${esc(q.topic)}</div><p>Câu ${i+1}. ${esc(q.q)}</p><div class="opts">${q.o.map((o,j)=>`<button disabled class="${j===q.a?'ok':(j===ans[i]?'bad':'')}"><b>${L[j]}</b><span>${esc(o)}</span></button>`).join('')}</div>
+        <div class="why"><div><b style="color:${ok?'var(--ok)':'var(--bad)'}">${ok?'Đúng.':(ans[i]==null?'Bỏ trống. ':'Chưa đúng. ')+'Đáp án '+L[q.a]+'.'}</b> ${esc(q.why||'')}</div>${q.law?`<div class="law">${ICON_LAW}<span>${esc(q.law)}</span></div>`:''}</div></div>`).join('')||'<p class="empty">Không có câu sai. Rất tốt!</p>'}
+      </div>`;
+      $('#xAgain').onclick=setup;$('#xTog').onclick=()=>{onlyWrong=!onlyWrong;draw()};
+    };
+    draw();
+  }
+  function practice(qs){
+    const picked={};scrollTo(0,0);
+    const draw=()=>{
+      const done=Object.keys(picked).length,right=Object.entries(picked).filter(([i,v])=>qs[i].a===v).length;
+      $('#view').innerHTML=`<div class="quiz"><h1>Ôn lại câu đã sai</h1><div class="score"><span class="big">${right}/${qs.length}</span><span class="mnemo">đúng · đã làm ${done}/${qs.length}. Làm đúng thì câu được gỡ khỏi danh sách sai.</span><button class="btn" id="xBack" type="button">Về trang ôn thi</button></div>
+      ${qs.map((q,i)=>{const p=picked[i];return`<div class="q"><div class="tag">${esc(q.topic)}</div><p>Câu ${i+1}. ${esc(q.q)}</p><div class="opts">${q.o.map((o,j)=>`<button data-q="${i}" data-o="${j}" class="${p!=null?(j===q.a?'ok':(j===p?'bad':'')):''}"${p!=null?' disabled':''}><b>${L[j]}</b><span>${esc(o)}</span></button>`).join('')}</div>
+      ${p!=null?`<div class="why"><div><b style="color:${p===q.a?'var(--ok)':'var(--bad)'}">${p===q.a?'Đúng.':'Chưa đúng. Đáp án '+L[q.a]+'.'}</b> ${esc(q.why||'')}</div>${q.law?`<div class="law">${ICON_LAW}<span>${esc(q.law)}</span></div>`:''}</div>`:''}</div>`}).join('')}</div>`;
+      $('#xBack').onclick=setup;
+      document.querySelectorAll('.opts button').forEach(b=>b.onclick=()=>{const i=+b.dataset.q;picked[i]=+b.dataset.o;updateWrong([[qs[i],picked[i]===qs[i].a]]);const y=scrollY;draw();scrollTo(0,y)});
+    };
+    draw();
+  }
+  setup();
+}
 
 route();
 }
